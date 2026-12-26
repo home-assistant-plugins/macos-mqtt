@@ -32,6 +32,11 @@ single native, Developer-ID-signed `.app`.
 |--------|------|-------|
 | Keyboard | `event` | Fires on **F1–F12**, with held modifiers: `f5`, `ctrl+f5`, `alt+f5`, `cmd+f5`, `ctrl+alt+cmd+shift+f5`… Modifier order is always `ctrl`, `alt`, `cmd`, `shift`. On a PC keyboard the **Windows key is `cmd`**. Attributes: `key`, `modifiers`, `ctrl`, `alt`, `cmd`, `shift`. |
 
+**200 ms after every key event** a `clear` event is published (empty `key`,
+no modifiers) to reset it; if another key is pressed within those 200 ms, the
+pending `clear` is skipped so it never wipes the newer event. Ignore
+`event_type == 'clear'` in automations.
+
 Listen-only: the keys still reach the active app. Needs **Input Monitoring**
 (System Settings → Privacy & Security → Input Monitoring → MQTT Bridge); the app
 starts listening as soon as it is granted. Auto-repeat is ignored (one event per

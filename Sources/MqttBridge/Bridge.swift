@@ -154,26 +154,45 @@ final class Bridge {
 
     // MARK: - Keyboard events
 
-    /// Publish an HA `event` for a function-key press, e.g. "ctrl+alt+f5".
+    /// Event type published shortly after every key event to reset it.
+    static let keyClearEventType = "clear"
+    /// Delay before the reset event.
+    private let keyClearDelay: DispatchTimeInterval = .milliseconds(200)
+    /// Bumped on every key press; a pending clear only fires if no newer press came.
+    private var keyEventSeq = 0
+
+    /// Publish an HA `event` for a function-key press, e.g. "ctrl+alt+f5",
+    /// then a `clear` event 200 ms later (skipped if another key came first).
     func keyEvent(key: String, modifiers: [String]) {
         queue.async { [weak self] in
             guard let self else { return }
             let type = (modifiers + [key]).joined(separator: "+")
-            let payload: [String: Any] = [
-                "event_type": type,
-                "key": key,
-                "modifiers": modifiers,
-                "ctrl": modifiers.contains("ctrl"),
-                "alt": modifiers.contains("alt"),
-                "cmd": modifiers.contains("cmd"),
-                "shift": modifiers.contains("shift"),
-            ]
-            guard let data = try? JSONSerialization.data(withJSONObject: payload),
-                  let json = String(data: data, encoding: .utf8) else { return }
-            // Not retained: an event must fire once, not again on HA restart.
-            self.client.publish("\(self.base)/keyboard", json, qos: 1, retain: false)
+            self.publishKeyboard(type: type, key: key, modifiers: modifiers)
             self.log("key → \(type)", .action)
+
+            self.keyEventSeq &+= 1
+            let seq = self.keyEventSeq
+            self.queue.asyncAfter(deadline: .now() + self.keyClearDelay) { [weak self] in
+                guard let self, self.keyEventSeq == seq else { return }
+                self.publishKeyboard(type: Self.keyClearEventType, key: "", modifiers: [])
+            }
         }
+    }
+
+    private func publishKeyboard(type: String, key: String, modifiers: [String]) {
+        let payload: [String: Any] = [
+            "event_type": type,
+            "key": key,
+            "modifiers": modifiers,
+            "ctrl": modifiers.contains("ctrl"),
+            "alt": modifiers.contains("alt"),
+            "cmd": modifiers.contains("cmd"),
+            "shift": modifiers.contains("shift"),
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else { return }
+        // Not retained: an event must fire once, not again on HA restart.
+        client.publish("\(base)/keyboard", json, qos: 1, retain: false)
     }
 
     private func setCaffeinate(_ on: Bool) {
@@ -413,7 +432,7 @@ final class Bridge {
             publish(discovery: "event", "keyboard", [
                 "name": "Keyboard", "icon": "mdi:keyboard",
                 "state_topic": "\(base)/keyboard",
-                "event_types": KeyMonitor.allEventTypes,
+                "event_types": KeyMonitor.allEventTypes + [Bridge.keyClearEventType],
             ])
         } else {
             client.publish("\(cfg.discoveryPrefix)/event/\(cfg.nodeId)/keyboard/config",
