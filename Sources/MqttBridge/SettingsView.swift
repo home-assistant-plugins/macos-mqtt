@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var m1ddcPath = ""
     @State private var nowplayingPath = ""
     @State private var brightnessDisplays = ""
+    @State private var keyEvents = true
     @State private var saved = false
 
     var body: some View {
@@ -39,6 +40,13 @@ struct SettingsView: View {
                     field("m1ddc path", text: $m1ddcPath)
                     field("nowplaying-cli path", text: $nowplayingPath)
                     field("Brightness displays", text: $brightnessDisplays, placeholder: "blank = all")
+                }
+
+                group("Keyboard") {
+                    Toggle("Send F1–F12 presses (with Ctrl / Alt / Cmd / Shift) to Home Assistant",
+                           isOn: $keyEvents)
+                    Text("Needs Input Monitoring permission (System Settings → Privacy & Security). The Windows key on a PC keyboard is Cmd.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
 
                 HStack {
@@ -100,6 +108,7 @@ struct SettingsView: View {
         m1ddcPath = c.m1ddcPath
         nowplayingPath = c.nowplayingPath
         brightnessDisplays = c.brightnessDisplays.map(String.init).joined(separator: ",")
+        keyEvents = c.keyEvents
     }
 
     private func saveAll() {
@@ -118,6 +127,7 @@ struct SettingsView: View {
         c.brightnessDisplays = brightnessDisplays
             .split(separator: ",")
             .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        c.keyEvents = keyEvents
         state.save(c)
         saved = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { saved = false }

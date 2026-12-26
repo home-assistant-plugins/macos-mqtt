@@ -12,6 +12,7 @@ final class AppState: ObservableObject {
 
     private var client: MQTTClient?
     private var bridge: Bridge?
+    private let keyMonitor = KeyMonitor()
 
     var version: String {
         (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0"
@@ -71,12 +72,22 @@ final class AppState: ObservableObject {
         }
         self.client = c
         self.bridge = b
+        if cfg.keyEvents {
+            keyMonitor.onKey = { [weak self] key, mods in
+                Task { @MainActor in self?.bridge?.keyEvent(key: key, modifiers: mods) }
+            }
+            keyMonitor.onLog = { [weak self] msg, level in
+                Task { @MainActor in self?.logbook.add(msg, level: level) }
+            }
+            keyMonitor.start()
+        }
         logbook.add("Starting, connecting to \(cfg.host):\(cfg.port)…", level: .info)
         c.start()
     }
 
     func stop() {
         bridge?.stopTimers()
+        keyMonitor.stop()
         client?.stop()
         client = nil
         bridge = nil

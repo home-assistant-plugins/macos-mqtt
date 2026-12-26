@@ -14,6 +14,8 @@ struct Config: Codable {
     var nowplayingPath: String = "/opt/homebrew/bin/nowplaying-cli"
     /// Empty = control all DDC displays automatically.
     var brightnessDisplays: [Int] = []
+    /// Emit F1–F12 key presses (with modifiers) as an HA `event` entity.
+    var keyEvents: Bool = true
 
     static let supportDir: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -64,6 +66,7 @@ extension Config {
         cfg.m1ddcPath = try c.decodeIfPresent(String.self, forKey: .m1ddcPath) ?? cfg.m1ddcPath
         cfg.nowplayingPath = try c.decodeIfPresent(String.self, forKey: .nowplayingPath) ?? cfg.nowplayingPath
         cfg.brightnessDisplays = try c.decodeIfPresent([Int].self, forKey: .brightnessDisplays) ?? cfg.brightnessDisplays
+        cfg.keyEvents = try c.decodeIfPresent(Bool.self, forKey: .keyEvents) ?? cfg.keyEvents
         self = cfg
     }
 }

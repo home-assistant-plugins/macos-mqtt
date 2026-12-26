@@ -27,6 +27,30 @@ single native, Developer-ID-signed `.app`.
 | Play/Pause · Next · Previous | `button` | Media control (`nowplaying-cli`) |
 | Audio output | `select` | Switch the default output device (CoreAudio) |
 
+### Keyboard events
+| Entity | Type | Notes |
+|--------|------|-------|
+| Keyboard | `event` | Fires on **F1–F12**, with held modifiers: `f5`, `ctrl+f5`, `alt+f5`, `cmd+f5`, `ctrl+alt+cmd+shift+f5`… Modifier order is always `ctrl`, `alt`, `cmd`, `shift`. On a PC keyboard the **Windows key is `cmd`**. Attributes: `key`, `modifiers`, `ctrl`, `alt`, `cmd`, `shift`. |
+
+Listen-only: the keys still reach the active app. Needs **Input Monitoring**
+(System Settings → Privacy & Security → Input Monitoring → MQTT Bridge); the app
+starts listening as soon as it is granted. Auto-repeat is ignored (one event per
+press). On Apple keyboards F1–F12 act as media keys by default — enable
+*"Use F1, F2, etc. keys as standard function keys"* or hold **fn**. Turn it off in
+Settings → *Keyboard*.
+
+```yaml
+trigger:
+  - platform: state
+    entity_id: event.mac_keyboard
+condition:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'ctrl+alt+f5' }}"
+action:
+  - service: light.toggle
+    target: { entity_id: light.living_room }
+```
+
 ### Sensors
 | Sensor | Type | Notes |
 |--------|------|-------|
@@ -99,6 +123,7 @@ Outputs `dist/MQTT Bridge.app` and `dist/MQTT-Bridge-2.1.0.dmg`.
 - **MQTTClient.swift** — hand-written MQTT 3.1.1 client over `Network.framework` (zero deps): CONNECT (user/pass + LWT), PUBLISH QoS 0/1 + retain, SUBSCRIBE, keepalive, auto-reconnect.
 - **Bridge.swift** — builds HA MQTT-discovery payloads and routes commands ↔ actions.
 - **SystemControls.swift** — volume/mute (osascript), brightness (m1ddc/DDC), cast (VLC), apps (`open`), shortcuts, media (`nowplaying-cli`), sensors, sleep/lock.
+- **KeyMonitor.swift** — listen-only `CGEventTap` for F1–F12 + modifiers → HA `event` entity.
 - **CoreAudioControls.swift** — list/switch the default output device and detect apps producing audio (native CoreAudio).
 - **App / SettingsView / LogView** — SwiftUI menu-bar UI.
 

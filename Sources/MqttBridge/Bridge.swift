@@ -152,6 +152,30 @@ final class Bridge {
         }
     }
 
+    // MARK: - Keyboard events
+
+    /// Publish an HA `event` for a function-key press, e.g. "ctrl+alt+f5".
+    func keyEvent(key: String, modifiers: [String]) {
+        queue.async { [weak self] in
+            guard let self else { return }
+            let type = (modifiers + [key]).joined(separator: "+")
+            let payload: [String: Any] = [
+                "event_type": type,
+                "key": key,
+                "modifiers": modifiers,
+                "ctrl": modifiers.contains("ctrl"),
+                "alt": modifiers.contains("alt"),
+                "cmd": modifiers.contains("cmd"),
+                "shift": modifiers.contains("shift"),
+            ]
+            guard let data = try? JSONSerialization.data(withJSONObject: payload),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            // Not retained: an event must fire once, not again on HA restart.
+            self.client.publish("\(self.base)/keyboard", json, qos: 1, retain: false)
+            self.log("key → \(type)", .action)
+        }
+    }
+
     private func setCaffeinate(_ on: Bool) {
         if on {
             if caffeinate?.isRunning == true { return }
@@ -383,6 +407,18 @@ final class Bridge {
             "command_topic": "\(base)/media_previous/press",
         ])
         publishAudioOutputDiscovery()
+
+        // Keyboard: F1–F12 (+ Ctrl / Alt / Cmd(Win) / Shift) as HA events
+        if cfg.keyEvents {
+            publish(discovery: "event", "keyboard", [
+                "name": "Keyboard", "icon": "mdi:keyboard",
+                "state_topic": "\(base)/keyboard",
+                "event_types": KeyMonitor.allEventTypes,
+            ])
+        } else {
+            client.publish("\(cfg.discoveryPrefix)/event/\(cfg.nodeId)/keyboard/config",
+                           "", qos: 1, retain: true)
+        }
 
         // Sensors
         publish(discovery: "sensor", "cpu", [
